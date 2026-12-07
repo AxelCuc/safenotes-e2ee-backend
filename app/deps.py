@@ -1,4 +1,5 @@
 """Dependencias compartidas: usuario actual a partir de la cookie JWT + verificación CSRF."""
+import logging
 import secrets
 from typing import Optional
 
@@ -11,6 +12,7 @@ from .security import decode_access_token
 
 COOKIE_NAME = "sn_session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+audit = logging.getLogger("safenotes.audit")
 
 
 def user_from_cookie(request: Request, db: Session) -> Optional[tuple]:
@@ -46,4 +48,21 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Token CSRF inválido o ausente.")
 
     request.state.csrf = csrf
+    return user
+
+
+def require_admin(request: Request, user: User = Depends(get_current_user)) -> User:
+    """Exige sesión válida (cookie HttpOnly) Y rol "admin".
+
+    - Sin sesión: 401 (lo lanza get_current_user).
+    - Usuario normal: 403 y queda registrado en el log de auditoría.
+    El rol se lee de la BD en cada petición, no del JWT: si se revoca el rol, el efecto es inmediato.
+    """
+    if user.role != "admin":
+        ip = request.client.host if request.client else "desconocida"
+        audit.warning(
+            "acceso admin DENEGADO: %s (id %s) intentó %s %s desde %s",
+            user.email, user.id, request.method, request.url.path, ip,
+        )
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Acceso restringido a administradores.")
     return user

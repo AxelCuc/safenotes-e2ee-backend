@@ -7,6 +7,9 @@ from contextlib import ExitStack
 _TMP_DIR = tempfile.mkdtemp(prefix="safenotes_test_")
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(_TMP_DIR, "test.db").replace("\\", "/")
 os.environ["SECRET_KEY"] = "clave-solo-para-pruebas-" + "x" * 40
+# Admin de pruebas: con mayúsculas y espacios a propósito (la app debe normalizarlo).
+os.environ["ADMIN_EMAIL"] = "  Admin.Test@Example.COM "
+os.environ["ADMIN_PASSWORD"] = "Adm1n!Passw0rd#Test"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

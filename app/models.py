@@ -37,6 +37,11 @@ class User(Base):
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     locked_until: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
+    # Rol (RBAC): "user" por defecto; "admin" solo para el correo de ADMIN_EMAIL.
+    role: Mapped[str] = mapped_column(
+        String(16), default="user", server_default="user", nullable=False
+    )
+
     # Subir este número invalida todos los JWT anteriores (logout real)
     token_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 

@@ -104,6 +104,7 @@ class UserOut(BaseModel):
     id: int
     email: str
     display_name: str
+    role: str
 
 
 class SessionOut(BaseModel):
@@ -164,3 +165,32 @@ class NoteOut(BaseModel):
     def _as_utc_iso(self, value: datetime) -> str:
         # La BD guarda UTC "ingenuo"; se envía con zona para que JavaScript lo interprete bien.
         return value.replace(tzinfo=timezone.utc).isoformat()
+
+
+# ---------- Administración (solo metadatos: nunca hashes, sales ni texto cifrado) ----------
+class AdminUserOut(BaseModel):
+    """Una cuenta vista por el administrador. NO incluye password_hash, kdf_salt ni notas."""
+
+    id: int
+    email: str
+    role: str
+    created_at: datetime
+    notes_count: int
+
+    @field_serializer("created_at")
+    def _as_utc_iso(self, value: datetime) -> str:
+        return value.replace(tzinfo=timezone.utc).isoformat()
+
+
+class DailyCount(BaseModel):
+    date: str  # AAAA-MM-DD (UTC)
+    count: int
+
+
+class AdminStatsOut(BaseModel):
+    total_users: int
+    total_notes: int
+    avg_notes_per_user: float
+    new_users_last_7_days: int
+    period_days: int
+    registrations_by_day: list[DailyCount]

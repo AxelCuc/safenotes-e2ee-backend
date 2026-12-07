@@ -78,6 +78,8 @@ Muestra la contraseña como hash Argon2id y las notas como ruido cifrado.
 | GET | `/api/notes/{id}` | cookie | Una nota (id = UUID) |
 | PUT | `/api/notes/{id}` | cookie + CSRF | Reemplaza `ciphertext` e `iv` |
 | DELETE | `/api/notes/{id}` | cookie + CSRF | Borra la nota |
+| GET | `/api/admin/stats` | cookie + rol admin | Estadísticas de uso (`?days=1..90`) |
+| GET | `/api/admin/users` | cookie + rol admin | Cuentas con solo metadatos (`?limit=&offset=`) |
 
 Las peticiones que modifican datos (POST/PUT/DELETE de notas) llevan la cabecera `X-CSRF-Token` con el valor recibido en el login.
 
@@ -97,6 +99,7 @@ Las peticiones que modifican datos (POST/PUT/DELETE de notas) llevan la cabecera
 | Prevención de IDOR | `app/routers/notes.py` (filtro `owner_id` + ids UUID + 404) |
 | Zero-Knowledge | `app/models.py` / `app/schemas.py`: no existen columnas ni campos de texto plano |
 | Errores sin filtrar datos | `app/main.py` (`validation_error_handler`) |
+| Roles (RBAC) | `app/deps.py` (`require_admin`: 401 sin sesión, 403 y log de auditoría si no es admin), `app/bootstrap.py` (migración y seed del admin) |
 | Enumeración de usuarios | Mismo mensaje y mismo tiempo (hash falso) si el correo no existe |
 
 ## 8. Limitaciones que conviene mencionar en tu defensa
@@ -114,3 +117,5 @@ Las peticiones que modifican datos (POST/PUT/DELETE de notas) llevan la cabecera
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Orígenes permitidos, separados por coma |
 | `COOKIE_SECURE` | `false` | Poner `true` cuando uses HTTPS |
 | `ENABLE_DOCS` | `true` | Poner `false` para ocultar `/docs` en producción |
+| `ADMIN_EMAIL` | vacío | Correo que recibe el rol `admin` (se ignoran mayúsculas y espacios) |
+| `ADMIN_PASSWORD` | vacío | Contraseña con la que se **crea** la cuenta admin si no existe (misma política que el registro). Nunca se escribe en los logs |

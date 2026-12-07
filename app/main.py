@@ -9,8 +9,9 @@ from fastapi.responses import JSONResponse
 
 from . import models  # noqa: F401  (registra las tablas antes de crearlas)
 from .config import settings
+from .bootstrap import ensure_admin_user, run_migrations
 from .database import Base, engine
-from .routers import auth, notes
+from .routers import admin, auth, notes
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -18,6 +19,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)  # crea safenotes.db y las tablas si no existen
+    run_migrations()      # agrega users.role si la BD viene de una versión anterior
+    ensure_admin_user()   # crea / asegura la cuenta admin según ADMIN_EMAIL y ADMIN_PASSWORD
     yield
 
 
@@ -105,6 +108,7 @@ async def validation_error_handler(_request: Request, exc: RequestValidationErro
 
 app.include_router(auth.router)
 app.include_router(notes.router)
+app.include_router(admin.router)
 
 
 @app.get("/api/health", tags=["health"])

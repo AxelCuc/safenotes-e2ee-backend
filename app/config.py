@@ -5,7 +5,7 @@ Para producción se cambia con variables de entorno (ver README).
 """
 import os
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 # Carpeta "backend/" (un nivel arriba de "app/")
@@ -53,6 +53,10 @@ class Settings:
     cors_origins: list
     cookie_secure: bool
     enable_docs: bool
+    admin_email: str  # correo que recibe el rol "admin" (vacío = nadie es admin)
+    # Contraseña inicial del admin (solo se usa para crear la cuenta). repr=False: así nunca
+    # aparece en un print/log de la configuración. Jamás se escribe en los logs.
+    admin_password: str = field(default="", repr=False)
     # --- Parámetros de seguridad ---
     access_token_minutes: int = 30      # duración de la sesión (JWT)
     max_failed_attempts: int = 5        # intentos fallidos antes de bloquear
@@ -72,6 +76,8 @@ def load_settings() -> Settings:
         cors_origins=[o.strip() for o in origins.split(",") if o.strip()],
         cookie_secure=_env_bool("COOKIE_SECURE", False),  # True cuando uses HTTPS
         enable_docs=_env_bool("ENABLE_DOCS", True),
+        admin_email=os.environ.get("ADMIN_EMAIL", "").strip().lower(),
+        admin_password=os.environ.get("ADMIN_PASSWORD", ""),
     )
 
 

@@ -19,9 +19,9 @@ from ..security import (
     create_access_token,
     hash_password,
     needs_rehash,
-    new_kdf_salt,
     verify_password,
 )
+from ..users import ROLE_ADMIN, create_user, role_for_email
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 audit = logging.getLogger("safenotes.audit")
@@ -45,20 +45,13 @@ def _session_out(user: User, csrf: str) -> SessionOut:
     dependencies=[Depends(rate_limit("register", 10, 600))],
 )
 def register(data: RegisterIn, db: Session = Depends(get_db)):
-    user = User(
-        email=data.email,
-        display_name=data.display_name,
-        password_hash=hash_password(data.password),  # Argon2id
-        kdf_salt=new_kdf_salt(),
-        kdf_iterations=settings.kdf_iterations,
-    )
-    db.add(user)
     try:
-        db.commit()
+        # Misma lógica que usa el seed del admin: Argon2id + sal PBKDF2 + rol según ADMIN_EMAIL.
+        user = create_user(db, data)
     except IntegrityError:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "Ese correo ya está registrado.")
-    audit.info("registro: usuario creado (%s)", data.email)
+    audit.info("registro: usuario creado (%s) con rol %s", data.email, user.role)
     return MessageOut(message="Cuenta creada. Ya puedes iniciar sesión.")
 
 
@@ -102,6 +95,10 @@ def login(data: LoginIn, response: Response, db: Session = Depends(get_db)):
     # Login correcto
     user.failed_attempts = 0
     user.locked_until = None
+    # Si el correo coincide con ADMIN_EMAIL (sin importar mayúsculas/espacios), debe ser admin.
+    if role_for_email(user.email) == ROLE_ADMIN and user.role != ROLE_ADMIN:
+        user.role = ROLE_ADMIN
+        audit.info("rol admin asegurado en login (%s)", user.email)
     if needs_rehash(user.password_hash):  # actualiza el hash si cambiaron los parámetros
         user.password_hash = hash_password(data.password)
     db.commit()
